@@ -4,6 +4,7 @@ import static org.openfilebot.Logging.*;
 
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -39,12 +40,37 @@ public final class Settings {
 		return ResourceBundle.getBundle(Settings.class.getName(), Locale.ROOT).getString(key);
 	}
 
+	/**
+	 * Resolve the API key for the given data source (e.g. "themoviedb", "fanart.tv"). A user-supplied key takes precedence over the bundled shared key:
+	 * <ol>
+	 * <li>system property {@code org.openfilebot.apikey.<name>}</li>
+	 * <li>environment variable {@code OPENFILEBOT_APIKEY_<NAME>} (non-alphanumeric characters replaced with {@code _})</li>
+	 * <li>bundled key from Settings.properties</li>
+	 * </ol>
+	 */
 	public static String getApiKey(String name) {
+		String override = getUserApiKey(name, System::getProperty, System::getenv);
+		if (override != null) {
+			return override;
+		}
+
 		if (isAppStore()) {
 			return getApplicationProperty("com.apikey." + name);
 		} else {
 			return getApplicationProperty("apikey." + name);
 		}
+	}
+
+	static String getUserApiKey(String name, UnaryOperator<String> systemProperties, UnaryOperator<String> environment) {
+		String value = systemProperties.apply("org.openfilebot.apikey." + name);
+		if (value == null || value.isBlank()) {
+			value = environment.apply(getApiKeyEnvironmentVariable(name));
+		}
+		return value == null || value.isBlank() ? null : value.trim();
+	}
+
+	public static String getApiKeyEnvironmentVariable(String name) {
+		return "OPENFILEBOT_APIKEY_" + name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "_");
 	}
 
 	public static boolean isUnixFS() {
