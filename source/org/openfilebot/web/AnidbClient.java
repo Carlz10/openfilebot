@@ -188,7 +188,7 @@ public class AnidbClient extends AbstractEpisodeListProvider {
 
 	@Override
 	public URI getEpisodeListLink(SearchResult searchResult) {
-		return URI.create("http://anidb.net/a" + searchResult.getId());
+		return URI.create("https://anidb.net/a" + searchResult.getId());
 	}
 
 	/**
@@ -216,7 +216,7 @@ public class AnidbClient extends AbstractEpisodeListProvider {
 	 */
 	public SearchResult[] getAnimeTitles() throws Exception {
 		try {
-			byte[] bytes = getCache("root").bytes("anime-titles.dat.gz", n -> new URL("http://anidb.net/api/" + n)).get();
+			byte[] bytes = getCache("root").bytes("anime-titles.dat.gz", n -> new URL("https://anidb.net/api/" + n)).get();
 			SearchResult[] result = parseAnimeTitlesDat(bytes);
 			if (result.length > 0) {
 				return result;

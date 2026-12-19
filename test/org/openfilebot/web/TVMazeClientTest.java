@@ -64,7 +64,7 @@ public class TVMazeClientTest {
 
 	@Test
 	public void getEpisodeListLinkAll() throws Exception {
-		assertEquals("http://www.tvmaze.com/shows/427", client.getEpisodeListLink(buffySearchResult).toString());
+		assertEquals("https://www.tvmaze.com/shows/427", client.getEpisodeListLink(buffySearchResult).toString());
 	}
 
 }

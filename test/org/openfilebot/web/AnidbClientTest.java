@@ -126,7 +126,7 @@ public class AnidbClientTest {
 
 	@Test
 	public void getEpisodeListLink() throws Exception {
-		assertEquals("http://anidb.net/a1539", anidb.getEpisodeListLink(monsterSearchResult).toURL().toString());
+		assertEquals("https://anidb.net/a1539", anidb.getEpisodeListLink(monsterSearchResult).toURL().toString());
 	}
 
 }
