@@ -32,6 +32,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.net.URL;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -727,6 +728,19 @@ public class MediaBindingBean {
 			return createPropertyBindings(getSeriesInfo());
 
 		return null;
+	}
+
+	@Define("thumb")
+	public synchronized URL getEpisodeThumbnail() throws Exception {
+		// episode still from TheTVDB (null if the episode has none, or for other data sources)
+		Episode episode = getEpisode();
+		if (episode.getId() == null || episode.getSeriesInfo() == null || !TheTVDB.getIdentifier().equals(episode.getSeriesInfo().getDatabase())) {
+			return null;
+		}
+
+		String language = episode.getSeriesInfo().getLanguage();
+		Locale locale = language == null ? Locale.ENGLISH : new Locale(language);
+		return TheTVDB.getEpisodeInfo(episode.getId(), locale).getImage();
 	}
 
 	@Define("omdb")

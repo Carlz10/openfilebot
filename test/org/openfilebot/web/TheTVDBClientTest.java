@@ -285,6 +285,10 @@ public class TheTVDBClientTest {
 		assertFalse(i.getDirectors().isEmpty());
 		assertFalse(i.getWriters().isEmpty());
 		assertFalse(i.getActors().isEmpty());
+
+		// episode still (thumbnail)
+		assertNotNull(i.getImage());
+		assertTrue(i.getImage().toString().startsWith("https://artworks.thetvdb.com/"));
 	}
 
 }

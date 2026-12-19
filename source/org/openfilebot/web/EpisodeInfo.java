@@ -4,6 +4,7 @@ import static java.util.Arrays.*;
 import static java.util.Collections.*;
 
 import java.io.Serializable;
+import java.net.URL;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -21,6 +22,8 @@ public class EpisodeInfo implements Crew, Serializable {
 	protected Double rating;
 	protected Integer votes;
 
+	protected String image; // episode still / thumbnail URL (may be null)
+
 	public EpisodeInfo() {
 		// used by deserializer
 	}
@@ -34,6 +37,7 @@ public class EpisodeInfo implements Crew, Serializable {
 		overview = other.overview;
 		rating = other.rating;
 		votes = other.votes;
+		image = other.image;
 	}
 
 	public EpisodeInfo(Datasource database, Locale language, Integer seriesId, Integer id, List<Person> people, String overview, Double rating, Integer votes) {
@@ -45,6 +49,11 @@ public class EpisodeInfo implements Crew, Serializable {
 		this.overview = overview;
 		this.votes = votes;
 		this.rating = rating;
+	}
+
+	public EpisodeInfo(Datasource database, Locale language, Integer seriesId, Integer id, List<Person> people, String overview, Double rating, Integer votes, URL image) {
+		this(database, language, seriesId, id, people, overview, rating, votes);
+		this.image = image == null ? null : image.toString();
 	}
 
 	public String getDatabase() {
@@ -77,6 +86,14 @@ public class EpisodeInfo implements Crew, Serializable {
 
 	public Integer getVotes() {
 		return votes;
+	}
+
+	public URL getImage() {
+		try {
+			return image == null ? null : new URL(image);
+		} catch (Exception e) {
+			return null;
+		}
 	}
 
 	@Override

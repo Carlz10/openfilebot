@@ -649,8 +649,11 @@ public class TheTVDBClient extends AbstractEpisodeListProvider implements Artwor
 
 		List<Person> people = streamJsonObjects(data, "characters").map(this::getPerson).filter(Objects::nonNull).sorted(Person.CREDIT_ORDER).collect(toList());
 
+		// episode still (thumbnail), if TheTVDB has one
+		URL image = getStringValue(data, "image", this::resolveImage);
+
 		// API v4 does not expose episode ratings
-		return new EpisodeInfo(this, locale, seriesId, id, people, overview, null, null);
+		return new EpisodeInfo(this, locale, seriesId, id, people, overview, null, null, image);
 	}
 
 	private Person getPerson(Map<?, ?> it) {
