@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Added a headless Docker image (`Dockerfile`, `docker/`). It checks an input folder on a timer, waits for new files to stop changing, then sorts them into an output folder with `amc` or a plain `-rename`. It polls instead of using file events, so it works with Windows bind mounts and network shares.
+- FileBot scripts such as `amc` are user-supplied: put them in `scripts/` (git-ignored). The Docker image runs them from a mounted `/opt/openfilebot/scripts`.
+- You can now use your own API key for any data source, via `-Dorg.openfilebot.apikey.<name>=...` or the `OPENFILEBOT_APIKEY_<NAME>` environment variable (e.g. `OPENFILEBOT_APIKEY_THEMOVIEDB`). Otherwise the bundled shared keys are used.
+- TVmaze, OMDb, AcoustID, the AniDB title dump and the OpenSubtitles web links now use HTTPS.
+- Removed the Shooter.cn subtitle source; the service no longer exists.
+- CI now also builds the Docker image.
+- New `{thumb}` format binding: the TheTVDB episode still (screencap) for the matched episode.
+- The Docker image can embed cover art and TV tags into renamed files (`EMBED_ARTWORK=true`). It uses AtomicParsley for `.mp4`/`.m4v` and mkvpropedit for `.mkv`. The cover is the episode still (also saved as `<file>-thumb.jpg`), falling back to the poster (`EMBED_COVER=poster` to always use the poster). `EXEC` runs your own command per file instead.
+
 ## 0.9.10
 
 - `.m4b` audiobooks are now recognized as audio files. Autodetection previously did not classify them as music (a parent folder like `audiobooks` was even taken as a series name), and the ID3 Tags datasource filtered them out, so tagged audiobooks produced no match. (#9)
