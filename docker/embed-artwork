@@ -1,0 +1,134 @@
+#!/bin/sh
+# Embed cover art (and TV tags for MP4) into a renamed media file.
+# Called by amc via --def exec=..., once per destination file:
+#   embed-artwork FILE [SHOW] [SEASON] [EPISODE] [TITLE] [THUMB_URL]
+#
+# Cover art, in order of preference:
+#   1. the episode still (THUMB_URL, from TheTVDB), saved as "<file>-thumb.jpg" for Plex/Kodi/Jellyfin
+#      (set EMBED_COVER=poster to skip this and always use the poster)
+#   2. the artwork amc saves next to the file (ARTWORK=true):
+#      season folder: poster.jpg / folder.jpg, then series or movie folder: poster.jpg / folder.jpg
+# Artwork already in the file is never deleted: in MP4 it is kept after our cover (ours becomes the
+# default), in MKV a release's cover.* attachment is renamed to release-cover.*.
+# EMBED_KEEP_EXISTING=true instead leaves files that already have artwork as they are.
+# MP4/M4V: AtomicParsley (cover + TV show / season / episode / title tags)
+# MKV:     mkvpropedit (cover attachment)
+set -u
+
+f="${1:?usage: embed-artwork FILE [SHOW] [SEASON] [EPISODE] [TITLE] [THUMB_URL]}"
+show="${2:-}"
+season="${3:-}"
+episode="${4:-}"
+title="${5:-}"
+thumb_url="${6:-}"
+
+[ -f "$f" ] || { echo "embed-artwork: skip, no such file: $f"; exit 0; }
+
+dir="$(dirname "$f")"
+cover=""
+
+# episode still: download once next to the video, reuse on later runs
+if [ -n "$thumb_url" ] && [ "${EMBED_COVER:-thumb}" != "poster" ]; then
+	thumb="${f%.*}-thumb.jpg"
+	if [ ! -s "$thumb" ]; then
+		if curl -fsSL --retry 2 -o "$thumb.part" "$thumb_url"; then
+			mv "$thumb.part" "$thumb"
+		else
+			rm -f "$thumb.part"
+			echo "embed-artwork: could not download episode thumbnail for $f"
+		fi
+	fi
+	[ -s "$thumb" ] && cover="$thumb"
+fi
+
+for c in "$dir/poster.jpg" "$dir/folder.jpg" "$(dirname "$dir")/poster.jpg" "$(dirname "$dir")/folder.jpg"; do
+	if [ -z "$cover" ] && [ -s "$c" ]; then
+		cover="$c"
+		break
+	fi
+done
+
+keep_existing="${EMBED_KEEP_EXISTING:-false}"
+
+case "$(printf '%s' "${f##*.}" | tr '[:upper:]' '[:lower:]')" in
+	mp4|m4v)
+		if [ "$keep_existing" = "true" ] && [ -n "$cover" ] && AtomicParsley "$f" -t 2>/dev/null | grep -q '^Atom "covr"'; then
+			echo "embed-artwork: keeping existing artwork in $f"
+			cover=""
+		fi
+		# never let AtomicParsley overwrite in place (it deletes the original before renaming its temp file):
+		# write to a separate file, check it, then replace the original with a single rename
+		out="$(dirname "$f")/.embed-$$.$(basename "$f")"
+		set -- "$f" -o "$out"
+		if [ -n "$cover" ]; then
+			set -- "$@" --artwork REMOVE_ALL --artwork "$cover"
+			# keep existing artwork after ours (skip copies of our own cover from an earlier run)
+			if AtomicParsley "$f" -t 2>/dev/null | grep -q '^Atom "covr"'; then
+				art_dir="$(mktemp -d)"
+				AtomicParsley "$f" -e "$art_dir/art" >/dev/null 2>&1
+				for a in "$art_dir"/art*; do
+					[ -s "$a" ] || continue
+					cmp -s "$a" "$cover" || set -- "$@" --artwork "$a"
+				done
+			fi
+		fi
+		if [ -n "$show" ]; then
+			set -- "$@" --TVShowName "$show" --artist "$show" --stik "TV Show"
+			[ -n "$season" ] && [ "$season" != "0" ] && set -- "$@" --TVSeasonNum "$season"
+			[ -n "$episode" ] && [ "$episode" != "0" ] && set -- "$@" --TVEpisodeNum "$episode" --tracknum "$episode"
+		fi
+		[ -n "$title" ] && set -- "$@" --title "$title"
+		if [ "$#" -le 3 ]; then # only "$f" -o "$out": no cover and no tags
+			echo "embed-artwork: nothing to embed for $f"
+			exit 0
+		fi
+		echo "embed-artwork: AtomicParsley ${cover:+cover=$cover }$f"
+		rm -f "$out"
+		ap_status=0
+		ap_log="$(AtomicParsley "$@" 2>&1)" || ap_status=$?
+		[ -n "${art_dir:-}" ] && rm -rf "$art_dir"
+		if [ "$ap_status" -ne 0 ]; then
+			rm -f "$out"
+			echo "embed-artwork: AtomicParsley failed, original kept: $f"
+			printf '%s\n' "$ap_log" | tail -3
+			exit 0
+		fi
+		orig_size="$(stat -c %s "$f")"
+		new_size="$(stat -c %s "$out" 2>/dev/null || echo 0)"
+		# the new file only adds tags and a cover, so it must not be smaller than ~99% of the original
+		if [ "$new_size" -lt $(( orig_size * 99 / 100 )) ]; then
+			rm -f "$out"
+			echo "embed-artwork: output looks incomplete ($new_size of $orig_size bytes), original kept: $f"
+			exit 0
+		fi
+		if ! mv -f "$out" "$f"; then
+			rm -f "$out"
+			echo "embed-artwork: could not replace the original, original kept: $f"
+		fi
+		;;
+	mkv)
+		# an image attachment that isn't ours (we always name ours cover.jpg), e.g. a release's cover.png
+		if [ "$keep_existing" = "true" ] && mkvmerge -i "$f" 2>/dev/null | grep "type 'image/" | grep -v -q "file name 'cover.jpg'"; then
+			echo "embed-artwork: keeping existing image attachment in $f"
+			exit 0
+		fi
+		if [ -z "$cover" ]; then
+			echo "embed-artwork: no cover found for $f"
+			exit 0
+		fi
+		echo "embed-artwork: mkvpropedit cover=$cover $f"
+		# make ours the default cover: rename a release's cover.* attachment instead of deleting it
+		mkvmerge -i "$f" 2>/dev/null | sed -n "s/.*type 'image\/[^']*'.* file name '\(cover\.[A-Za-z]*\)'.*/\1/p" | grep -v -x 'cover.jpg' | while read -r name; do
+			mkvpropedit -q "$f" --attachment-name "release-$name" --update-attachment "name:$name" \
+				|| echo "embed-artwork: could not rename attachment $name in $f"
+		done
+		# replace an existing cover attachment, or add one
+		mkvpropedit "$f" --attachment-name cover.jpg --attachment-mime-type image/jpeg --replace-attachment "name:cover.jpg:$cover" >/dev/null 2>&1 \
+			|| mkvpropedit "$f" --attachment-name cover.jpg --attachment-mime-type image/jpeg --add-attachment "$cover" >/dev/null \
+			|| echo "embed-artwork: mkvpropedit failed for $f"
+		;;
+	*)
+		echo "embed-artwork: unsupported container, skipped: $f"
+		;;
+esac
+exit 0

@@ -1,0 +1,19 @@
+#!/bin/sh
+# OpenFileBot launcher for the headless Docker image (flags mirror installer/portable/filebot.sh)
+APP_DATA="${DATA_DIR:-/data}"
+mkdir -p "$APP_DATA/tmp"
+
+# shellcheck disable=SC2086 # JAVA_OPTS / OPENFILEBOT_OPTS are split into separate JVM arguments on purpose
+exec java \
+	-Dunixfs=false -DuseGVFS=false -DuseExtendedFileAttributes=false -DuseCreationDate=false \
+	-Djava.net.useSystemProxies=false -Djava.awt.headless=true \
+	-Dapplication.deployment=docker \
+	-Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 \
+	-Djna.nosys=false -Djna.nounpack=true \
+	-Dorg.openfilebot.Archive.extractor=SevenZipExecutable -Dorg.openfilebot.Archive.7z=7z \
+	-Dorg.openfilebot.AcoustID.fpcalc=fpcalc \
+	-Dapplication.dir="$APP_DATA" -Duser.home="$APP_DATA" -Djava.io.tmpdir="$APP_DATA/tmp" \
+	-Djava.util.prefs.PreferencesFactory=org.openfilebot.util.prefs.FilePreferencesFactory \
+	-Dorg.openfilebot.util.prefs.file="$APP_DATA/prefs.properties" \
+	$JAVA_OPTS $OPENFILEBOT_OPTS \
+	-jar /opt/openfilebot/openfilebot.jar "$@"

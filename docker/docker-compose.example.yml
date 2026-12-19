@@ -1,0 +1,40 @@
+# Headless OpenFileBot: drop media into ./input, it gets organised into ./output.
+# Copy this file, adjust the volume paths and formats, then: docker compose up -d
+services:
+  openfilebot:
+    build:
+      context: ..
+      target: runtime
+    image: openfilebot:latest
+    container_name: openfilebot
+    restart: unless-stopped
+    volumes:
+      - ./input:/input        # e.g. C:/Users/you/Downloads/complete:/input
+      - ./output:/output      # e.g. D:/Media:/output
+      - ./data:/data          # cache, settings, logs, rename history, exclude list
+      - ../scripts:/opt/openfilebot/scripts:ro   # your amc.groovy and helpers (not included in the image)
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      MODE: amc               # amc (auto movie/series/anime/music) or rename
+      ACTION: move            # move | copy | hardlink | symlink | keeplink | test (dry run)
+      CONFLICT: auto          # skip | override | auto | index | fail
+      POLL_INTERVAL: "60"
+      SETTLE_SECONDS: "120"
+      METADATA_LANG: en
+      # naming conventions (OpenFileBot format expressions); empty = {plex}
+      SERIES_FORMAT: "TV Shows/{n}/{'Season '+s.pad(2)}/{n} - {s00e00} - {t}"
+      ANIME_FORMAT: "Anime/{n}/{absolute.pad(2)} - {t}"
+      ANIME_DB: AniDB         # AniDB or TheTVDB (absolute numbers continue across seasons)
+      MOVIE_FORMAT: "Movies/{n.sortInitial()}/{n} ({y})/{n} ({y})"   # Movies/D/The Dark Knight (2008)/...
+      MUSIC_FORMAT: ""
+      CLEAN: "true"
+      UNSORTED: "false"
+      SUBTITLES: ""           # e.g. en  (needs a working subtitle provider)
+      ARTWORK: "true"
+      # extra amc --def values, space separated, e.g. "plex=192.168.1.10:TOKEN minFileSize=0"
+      AMC_EXTRA_DEFS: ""
+      # your own API keys (optional, otherwise the bundled shared keys are used)
+      # OPENFILEBOT_APIKEY_THEMOVIEDB: ""
+      # OPENFILEBOT_APIKEY_OMDB: ""
+      # OPENFILEBOT_APIKEY_FANART_TV: ""

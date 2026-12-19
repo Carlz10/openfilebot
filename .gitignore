@@ -18,3 +18,9 @@ lib/ivy/
 *.pvk
 
 .DS_Store
+
+# headless / docker additions
+!docker/*.sh
+
+# user-supplied FileBot scripts (amc etc.) are mounted at runtime, never committed
+scripts/

@@ -1,0 +1,9 @@
+build/
+dist/
+cache/
+release/
+lib/ivy/
+bin/
+**/*.class
+.vscode/
+.idea/

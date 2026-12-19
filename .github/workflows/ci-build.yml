@@ -201,3 +201,19 @@ jobs:
           name: openfilebot-portable-win64-${{ github.sha }}
           if-no-files-found: error
           path: dist/*-portable-win64.zip
+
+  docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Build headless Docker image
+        run: docker build --target runtime -t openfilebot:ci .
+
+      - name: Smoke test
+        run: docker run --rm openfilebot:ci -version
