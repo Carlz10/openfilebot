@@ -35,7 +35,6 @@ import org.openfilebot.web.MusicIdentificationService;
 import org.openfilebot.web.OMDbClient;
 import org.openfilebot.web.OpenSubtitlesClient;
 import org.openfilebot.web.SearchResult;
-import org.openfilebot.web.ShooterSubtitles;
 import org.openfilebot.web.SubtitleProvider;
 import org.openfilebot.web.SubtitleSearchResult;
 import org.openfilebot.web.TMDbClient;
@@ -63,7 +62,6 @@ public final class WebServices {
 
 	// subtitle sources
 	public static final OpenSubtitlesClient OpenSubtitles = new OpenSubtitlesClientWithLocalSearch(getApiKey("opensubtitles"), getApplicationVersion());
-	public static final ShooterSubtitles Shooter = new ShooterSubtitles();
 
 	// other sources
 	public static final FanartTVClient FanartTV = new FanartTVClient(Settings.getApiKey("fanart.tv"));
@@ -72,7 +70,7 @@ public final class WebServices {
 	public static final ID3Lookup MediaInfoID3 = new ID3Lookup();
 
 	public static Datasource[] getServices() {
-		return new Datasource[] { TheMovieDB, OMDb, TheTVDB, AniDB, TheMovieDB_TV, TVmaze, AcoustID, MediaInfoID3, XattrMetaData, OpenSubtitles, Shooter, FanartTV };
+		return new Datasource[] { TheMovieDB, OMDb, TheTVDB, AniDB, TheMovieDB_TV, TVmaze, AcoustID, MediaInfoID3, XattrMetaData, OpenSubtitles, FanartTV };
 	}
 
 	public static MovieIdentificationService[] getMovieIdentificationServices() {
@@ -92,12 +90,7 @@ public final class WebServices {
 	}
 
 	public static VideoHashSubtitleService[] getVideoHashSubtitleServices(Locale locale) {
-		switch (locale.getLanguage()) {
-		case "zh":
-			return new VideoHashSubtitleService[] { OpenSubtitles, Shooter }; // special support for 射手网 for Chinese language subtitles
-		default:
-			return new VideoHashSubtitleService[] { OpenSubtitles };
-		}
+		return new VideoHashSubtitleService[] { OpenSubtitles };
 	}
 
 	public static Datasource getService(String name) {
